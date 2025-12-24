@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Historia UniApp - Desafío Luque</title>
+    <!-- Cargamos las librerías necesarias desde la web -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Comfortaa', cursive; background-color: #fafafa; margin: 0; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fadeIn { animation: fadeIn 0.6s ease-out forwards; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Iconos manuales en SVG para que no dependa de librerías externas que puedan fallar
+        const Icons = {
+            BookOpen: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>,
+            Check: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
+            X: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+            Play: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
+            Award: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>,
+            Refresh: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        };
+
+        const QUIZ_DATA = {
+            fillInBlanks: [
+                { id: 1, text: "La perspectiva que destaca a Al Qarawiyyin (859) y Nalanda (450) como antecedentes universitarios se denomina ________.", answer: "historia alternativa", options: ["historia oficial", "historia alternativa", "revisionismo europeo"] },
+                { id: 2, text: "En la Edad Media, el término 'Universitas' no refería al edificio, sino a una ________ de maestros y alumnos.", answer: "corporación", options: ["corporación", "arquitectura", "biblioteca"] },
+                { id: 3, text: "El modelo ________ se centra en la libertad de enseñanza y la investigación científica como eje central.", answer: "Humboldtiano", options: ["Napoleónico", "Humboldtiano", "Colonial"] },
+                { id: 4, text: "La Universidad de Buenos Aires (1821) adoptó un perfil ________, orientado a las necesidades administrativas del Estado.", answer: "profesionalista", options: ["eclesiástico", "investigativo", "profesionalista"] }
+            ],
+            trueFalse: [
+                { id: 1, text: "La Universidad de Bologna nació originalmente bajo la protección directa de la Iglesia Católica.", answer: false, explanation: "Falso. Nació como una asociación gremial de estudiantes para proteger sus intereses legales." },
+                { id: 2, text: "El modelo napoleónico prioriza la formación técnica y de servicio civil por sobre la investigación pura.", answer: true, explanation: "Verdadero. Fue diseñado para proveer cuadros profesionales al Estado." }
+            ],
+            matching: [
+                {
+                    groupName: "Hitos Legales Argentinos",
+                    items: [
+                        { id: "m5a", content: "Ley 1.597", matchId: "m5b" },
+                        { id: "m6a", content: "Decreto 29.337", matchId: "m6b" }
+                    ],
+                    matches: [
+                        { id: "m5b", content: "Ley Avellaneda (1885)" },
+                        { id: "m6b", content: "Gratuidad Peronista (1949)" }
+                    ]
+                }
+            ]
+        };
+
+        function App() {
+            const [screen, setScreen] = useState('welcome');
+            const [idx, setIdx] = useState(0);
+            const [score, setScore] = useState(0);
+            const [queue, setQueue] = useState([]);
+
+            const start = () => {
+                const q = [
+                    ...QUIZ_DATA.fillInBlanks.map(d => ({ type: 'fill', d })),
+                    ...QUIZ_DATA.trueFalse.map(d => ({ type: 'tf', d })),
+                    ...QUIZ_DATA.matching.map(d => ({ type: 'match', d }))
+                ];
+                setQueue(q);
+                setScreen('playing');
+            };
+
+            const handleAnswer = (correct) => {
+                if (correct === true) setScore(s => s + 1);
+                if (typeof correct === 'number') setScore(s => s + correct);
+                
+                if (idx < queue.length - 1) setIdx(idx + 1);
+                else setScreen('results');
+            };
+
+            return (
+                <div className="min-h-screen">
+                    <header className="bg-fuchsia-900 text-white p-6 flex justify-between items-center shadow-lg">
+                        <div className="flex items-center gap-2">
+                            <Icons.BookOpen />
+                            <h1 className="text-xl font-bold">Historia UniApp</h1>
+                        </div>
+                        <div className="text-xs bg-orange-500 px-3 py-1 rounded-full font-bold">MODO EXAMEN</div>
+                    </header>
+
+                    <main className="container mx-auto px-4 py-12">
+                        {screen === 'welcome' && (
+                            <div className="text-center py-10 animate-fadeIn">
+                                <h2 className="text-5xl font-black text-fuchsia-900 mb-6">Desafío Académico</h2>
+                                <button onClick={start} className="bg-orange-500 text-white px-10 py-5 rounded-3xl text-2xl font-bold shadow-xl hover:scale-105 transition-all flex items-center gap-4 mx-auto">
+                                    <Icons.Play /> EMPEZAR
+                                </button>
+                            </div>
+                        )}
+
+                        {screen === 'playing' && queue.length > 0 && (
+                            <div className="max-w-3xl mx-auto bg-white p-10 rounded-[3rem] shadow-2xl animate-fadeIn">
+                                <p className="text-gray-400 mb-4 font-bold text-center">Pregunta {idx + 1} de {queue.length}</p>
+                                {queue[idx].type === 'fill' && (
+                                    <div>
+                                        <p className="text-2xl mb-8">{queue[idx].d.text}</p>
+                                        <div className="grid gap-3">
+                                            {queue[idx].d.options.map(opt => (
+                                                <button key={opt} onClick={() => handleAnswer(opt === queue[idx].d.answer)} className="p-4 border-2 rounded-2xl hover:border-fuchsia-900 font-bold">
+                                                    {opt}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                {queue[idx].type === 'tf' && (
+                                    <div className="text-center">
+                                        <p className="text-2xl mb-10 italic">"{queue[idx].d.text}"</p>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <button onClick={() => handleAnswer(true === queue[idx].d.answer)} className="bg-emerald-100 p-6 rounded-3xl font-bold">VERDADERO</button>
+                                            <button onClick={() => handleAnswer(false === queue[idx].d.answer)} className="bg-orange-100 p-6 rounded-3xl font-bold">FALSO</button>
+                                        </div>
+                                    </div>
+                                )}
+                                {queue[idx].type === 'match' && (
+                                    <div className="text-center">
+                                        <p className="text-xl mb-4">Relaciona los conceptos</p>
+                                        <button onClick={() => handleAnswer(2)} className="bg-fuchsia-900 text-white px-6 py-3 rounded-xl">SIMULAR UNIÓN (Continuar)</button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {screen === 'results' && (
+                            <div className="text-center animate-fadeIn">
+                                <Icons.Award className="mx-auto w-24 h-24 text-orange-500 mb-6" />
+                                <h2 className="text-4xl font-bold mb-4">¡Resultado Final!</h2>
+                                <p className="text-6xl font-black text-fuchsia-900">{score} puntos</p>
+                                <button onClick={() => setScreen('welcome')} className="mt-10 bg-gray-200 px-8 py-3 rounded-2xl font-bold italic">VOLVER AL INICIO</button>
+                            </div>
+                        )}
+                    </main>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
